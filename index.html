@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FindNest | Lost & Found</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">FindNest.</div>
+
+        <nav>
+            <a href="#home">Home</a>
+            <a href="#report">Report an Item</a>
+            <a href="#items">Browse Items</a>
+            <a href="#about">About</a>
+        </nav>
+
+        <button class="login-btn">Login</button>
+    </header>
+
+    <section class="hero" id="home">
+        <div class="hero-content">
+            <p class="tagline">LOST SOMETHING? LET'S FIND IT.</p>
+
+            <h1>Every Lost Item<br>
+                Deserves a <span>Way Home.</span></h1>
+
+            <p class="description">
+                A simple platform that brings lost belongings
+                and their rightful owners together.
+            </p>
+
+            <div class="hero-buttons">
+                <a href="#items" class="primary-btn">Find an Item</a>
+                <a href="#report" class="secondary-btn">Report Lost Item</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="features" id="about">
+        <h2>How FindNest Works</h2>
+
+        <div class="feature-container">
+
+            <div class="feature-card">
+                <h3>01. Report</h3>
+                <p>Submit details about an item you've lost or found.</p>
+            </div>
+
+            <div class="feature-card">
+                <h3>02. Discover</h3>
+                <p>Browse reported items and find possible matches.</p>
+            </div>
+
+            <div class="feature-card">
+                <h3>03. Reunite</h3>
+                <p>Connect with the rightful owner and reunite them with their belongings.</p>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="items" id="items">
+        <h2>Recently Reported Items</h2>
+        <p>Explore items reported by the community.</p>
+        <div class="search-container">
+
+            <input type="text" id="searchInput" placeholder="Search for an item...">
+
+            <select id="categoryFilter">
+                <option value="all">All Categories</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Accessories">Accessories</option>
+                <option value="Books">Books</option>
+                <option value="Other">Other</option>
+            </select>
+
+        </div>
+
+        <div class="item-container" id="itemContainer">
+            <!-- Items will appear here using JavaScript -->
+        </div>
+    </section>
+    <section class="report-section" id="lost">
+
+        <h2>Report a Lost Item</h2>
+
+        <p>Lost something? Let the community help you find it.</p>
+
+        <form id="lostForm">
+
+            <label for="lostItemName">Item Name</label>
+            <input type="text" id="lostItemName" placeholder="e.g. Blue water bottle" required>
+
+            <label for="lostCategory">Category</label>
+            <select id="lostCategory">
+                <option>Electronics</option>
+                <option>Accessories</option>
+                <option>Books</option>
+                <option>Other</option>
+            </select>
+
+            <label for="lostLocation">Last Seen Location</label>
+            <input type="text" id="lostLocation" placeholder="e.g. College library" required>
+
+            <label for="lostDescription">Description</label>
+            <textarea id="lostDescription" placeholder="Describe the item, its colour, features, etc."
+                required></textarea>
+
+            <button type="submit">Find My Item</button>
+
+        </form>
+
+    </section>
+    <section class="ai-section" id="aiAssistant">
+
+        <h2>FindNest AI Assistant</h2>
+
+        <p>
+            Need help finding a lost item?
+            Ask our AI assistant!
+        </p>
+
+        <div class="chat-container">
+
+            <div class="chat-messages" id="chatMessages">
+
+                <div class="bot-message">
+                    Hello! I'm your FindNest AI Assistant.
+                    I can help you report lost items,
+                    search found listings and understand
+                    how FindNest works. How can I help?
+                </div>
+
+            </div>
+
+            <form id="chatForm">
+
+                <input type="text" id="chatInput" placeholder="Ask me something..." required>
+
+                <button type="submit">Send</button>
+
+            </form>
+
+        </div>
+
+    </section>
+    <section class="report-section" id="report">
+
+        <h2>Report a Found Item</h2>
+
+        <p>Help someone recover their lost belongings.</p>
+
+        <form id="reportForm">
+
+            <label for="itemName">Item Name</label>
+            <input type="text" id="itemName" placeholder="e.g. Blue water bottle" required>
+
+            <label for="category">Category</label>
+            <select id="category">
+                <option>Electronics</option>
+                <option>Accessories</option>
+                <option>Books</option>
+                <option>Other</option>
+            </select>
+
+            <label for="location">Location Found</label>
+            <input type="text" id="location" placeholder="e.g. College library" required>
+
+            <label for="description">Description</label>
+            <textarea id="description" placeholder="Describe the item..." required></textarea>
+
+            <label for="itemPhoto">Upload Image</label>
+            <input type="file" id="itemPhoto" accept="image/*">
+
+            <label for="contact">Your Email</label>
+            <input type="email" id="contact" placeholder="example@email.com" required>
+
+            <button type="submit">Publish Found Item</button>
+
+        </form>
+
+    </section>
+
+    <footer>
+        <p>© 2026 FindNest. Reuniting people with their belongings.</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>

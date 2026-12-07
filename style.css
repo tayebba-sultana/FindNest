@@ -1,0 +1,459 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', sans-serif;
+    scroll-behavior: smooth;
+}
+
+body {
+    background: #faf9f6;
+    color: #26332e;
+}
+
+/* HEADER */
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 22px 8%;
+    background: white;
+}
+
+.logo {
+    font-size: 27px;
+    font-weight: bold;
+    color: #246b50;
+}
+
+nav {
+    display: flex;
+    gap: 30px;
+}
+
+nav a {
+    text-decoration: none;
+    color: #444;
+    font-size: 14px;
+}
+
+nav a:hover {
+    color: #246b50;
+}
+
+.login-btn {
+    background: #246b50;
+    color: white;
+    border: none;
+    padding: 11px 25px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+/* HERO SECTION */
+
+.hero {
+    min-height: 520px;
+    display: flex;
+    align-items: center;
+    padding: 70px 10%;
+    background: #eaf2eb;
+}
+
+.hero-content {
+    max-width: 650px;
+}
+
+.tagline {
+    color: #39805d;
+    font-weight: bold;
+    letter-spacing: 2px;
+    font-size: 12px;
+    margin-bottom: 22px;
+}
+
+.hero h1 {
+    font-size: 55px;
+    line-height: 1.2;
+    margin-bottom: 20px;
+}
+
+.hero h1 span {
+    color: #39805d;
+}
+
+.description {
+    color: #64736a;
+    font-size: 17px;
+    line-height: 1.7;
+    margin-bottom: 30px;
+}
+
+.hero-buttons {
+    display: flex;
+    gap: 15px;
+}
+
+.primary-btn,
+.secondary-btn {
+    padding: 14px 23px;
+    border-radius: 7px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.primary-btn {
+    background: #246b50;
+    color: white;
+}
+
+.secondary-btn {
+    border: 1px solid #246b50;
+    color: #246b50;
+}
+
+/* FEATURES */
+
+.features,
+.items {
+    padding: 75px 10%;
+    text-align: center;
+}
+
+.features h2,
+.items h2 {
+    font-size: 32px;
+    margin-bottom: 35px;
+}
+
+.feature-container {
+    display: flex;
+    gap: 25px;
+    margin-top: 35px;
+}
+
+.feature-card {
+    background: white;
+    padding: 35px 25px;
+    flex: 1;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px #00000008;
+}
+
+.feature-card h3 {
+    color: #246b50;
+    margin-bottom: 15px;
+}
+
+.feature-card p {
+    color: #718078;
+    line-height: 1.6;
+}
+
+/* ITEMS */
+
+.items {
+    background: #f0f4ef;
+}
+
+.items>p {
+    color: #718078;
+    margin-top: -20px;
+}
+
+.item-container {
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+    margin-top: 40px;
+    flex-wrap: wrap;
+}
+
+.item-card {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    width: 250px;
+    text-align: left;
+}
+
+.item-card h3 {
+    color: #246b50;
+    margin-bottom: 10px;
+}
+
+.item-card p {
+    color: #718078;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.item-status {
+    display: inline-block;
+    padding: 6px 12px;
+    background: #e3f1e6;
+    color: #246b50;
+    border-radius: 20px;
+    font-size: 12px;
+    margin-top: 10px;
+}
+
+/* REPORT SECTION */
+
+.report-section {
+    padding: 75px 20px;
+    text-align: center;
+    background: #eaf2eb;
+}
+
+.report-section h2 {
+    font-size: 32px;
+    margin-bottom: 15px;
+}
+
+.report-section p {
+    color: #64736a;
+    margin-bottom: 25px;
+}
+
+.report-section button {
+    background: #246b50;
+    color: white;
+    border: none;
+    padding: 14px 28px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+/* FOOTER */
+
+footer {
+    text-align: center;
+    padding: 25px;
+    background: #203e32;
+    color: white;
+    font-size: 13px;
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 700px) {
+    header {
+        flex-wrap: wrap;
+        gap: 20px;
+    }
+
+    nav {
+        flex-wrap: wrap;
+        gap: 15px;
+    }
+
+    .hero h1 {
+        font-size: 38px;
+    }
+
+    .feature-container {
+        flex-direction: column;
+    }
+
+    .hero-buttons {
+        flex-wrap: wrap;
+    }
+}
+
+/* REPORT FORM STYLING */
+
+#reportForm {
+    max-width: 600px;
+    margin: 30px auto;
+    padding: 35px;
+    background: white;
+    border-radius: 15px;
+    text-align: left;
+    box-shadow: 0 4px 20px #0000000d;
+}
+
+#reportForm label {
+    display: block;
+    margin: 15px 0 8px;
+    font-weight: 600;
+}
+
+#reportForm input,
+#reportForm select,
+#reportForm textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #d5dfd6;
+    border-radius: 7px;
+    font-size: 14px;
+    background: #faf9f6;
+}
+
+#reportForm textarea {
+    min-height: 100px;
+}
+
+#reportForm button {
+    margin-top: 22px;
+    width: 100%;
+}
+
+/* SEARCH AND FILTER */
+
+.search-container {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    max-width: 700px;
+    margin: 30px auto;
+}
+
+.search-container input,
+.search-container select {
+    padding: 13px 16px;
+    border: 1px solid #d5dfd6;
+    border-radius: 8px;
+    font-size: 14px;
+    background: white;
+    color: #26332e;
+}
+
+.search-container input {
+    flex: 2;
+    min-width: 0;
+}
+
+.search-container select {
+    flex: 1;
+}
+
+.search-container input:focus,
+.search-container select:focus {
+    outline: 2px solid #39805d;
+}
+
+@media (max-width: 600px) {
+    .search-container {
+        flex-direction: column;
+    }
+}
+
+.contact-button {
+    display: inline-block;
+    margin-top: 15px;
+    padding: 10px 16px;
+    background: #246b50;
+    color: white;
+    text-decoration: none;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.contact-button:hover {
+    background: #39805d;
+}
+
+#lostForm {
+    max-width: 600px;
+    margin: 30px auto;
+    padding: 35px;
+    background: white;
+    border-radius: 15px;
+    text-align: left;
+    box-shadow: 0 4px 20px #0000000d;
+}
+
+#lostForm label {
+    display: block;
+    margin: 15px 0 8px;
+    font-weight: 600;
+}
+
+#lostForm input,
+#lostForm select,
+#lostForm textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #d5dfd6;
+    border-radius: 7px;
+    font-size: 14px;
+    background: #faf9f6;
+}
+
+#lostForm textarea {
+    min-height: 100px;
+}
+
+#lostForm button {
+    margin-top: 22px;
+    width: 100%;
+}
+
+/* AI CHATBOT STYLING */
+
+.ai-section {
+    padding: 60px 20px;
+    background: #eaf2eb;
+    text-align: center;
+}
+
+.chat-container {
+    max-width: 600px;
+    margin: 30px auto 0;
+    padding: 20px;
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px #0000000d;
+}
+
+.chat-messages {
+    min-height: 180px;
+    max-height: 320px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: left;
+    margin-bottom: 15px;
+}
+
+.bot-message,
+.user-message {
+    max-width: 85%;
+    padding: 12px 15px;
+    border-radius: 12px;
+    line-height: 1.5;
+}
+
+.bot-message {
+    background: #eaf2eb;
+    align-self: flex-start;
+}
+
+.user-message {
+    background: #246b50;
+    color: white;
+    align-self: flex-end;
+}
+
+#chatForm {
+    display: flex;
+    gap: 10px;
+}
+
+#chatInput {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #d5dfd6;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+#chatForm button {
+    padding: 12px 20px;
+}
