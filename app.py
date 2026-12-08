@@ -7,7 +7,9 @@ import os
 import uuid
 from openai import OpenAI
 from dotenv import load_dotenv
+from database import create_database
 load_dotenv()
+create_database()
 
 
 app = Flask(__name__)
