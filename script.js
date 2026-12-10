@@ -1,4 +1,4 @@
-
+```javascript
 const API_BASE_URL = "https://findnest-backend-8gge.onrender.com";
 
 const itemContainer = document.getElementById("itemContainer");
@@ -39,12 +39,21 @@ function createItemCard(item, status, imageUrl = null) {
         itemCard.appendChild(contactButton);
     }
 
+    // DISPLAY ITEM IMAGE
     if (imageUrl) {
         const image = document.createElement("img");
         image.src = imageUrl;
         image.alt = item.item_name;
         image.style.width = "100%";
         image.style.borderRadius = "8px";
+        image.style.objectFit = "cover";
+        image.style.maxHeight = "250px";
+
+        image.onerror = function() {
+            console.error("Unable to load image:", imageUrl);
+            image.remove();
+        };
+
         itemCard.appendChild(image);
     }
 
@@ -69,22 +78,33 @@ async function loadItems() {
 
         itemContainer.innerHTML = "";
 
+        // LOAD LOST ITEMS
         data.lost_items.forEach(function(item) {
             const card = createItemCard(item, "Lost");
             itemContainer.appendChild(card);
         });
 
+        // LOAD FOUND ITEMS
         data.found_items.forEach(function(item) {
 
-    let imageUrl = null;
+            let imageUrl = null;
 
-    if (item.image_path) {
-        imageUrl = API_BASE_URL + "/uploads/" + item.image_path;
-    }
+            if (item.image_path) {
 
-    const card = createItemCard(item, "Found", imageUrl);
-    itemContainer.appendChild(card);
-});
+                // Cloudinary images already have complete URLs
+                if (item.image_path.startsWith("http")) {
+                    imageUrl = item.image_path;
+                }
+
+                // Older images stored locally
+                else {
+                    imageUrl = API_BASE_URL + "/uploads/" + item.image_path;
+                }
+            }
+
+            const card = createItemCard(item, "Found", imageUrl);
+            itemContainer.appendChild(card);
+        });
 
         filterItems();
 
@@ -94,7 +114,6 @@ async function loadItems() {
 }
 
 
-// REPORT A FOUND ITEM
 // REPORT A FOUND ITEM
 const reportForm = document.getElementById("reportForm");
 
@@ -110,7 +129,7 @@ reportForm.addEventListener("submit", async function(event) {
 
     const photoFile = document.getElementById("itemPhoto").files[0];
 
-    // Prepare form data, including the image
+    // PREPARE FORM DATA
     const formData = new FormData();
 
     formData.append("item_name", itemName);
@@ -140,7 +159,7 @@ reportForm.addEventListener("submit", async function(event) {
 
         reportForm.reset();
 
-        // Reload items from the database
+        // RELOAD ITEMS FROM DATABASE
         loadItems();
 
     } catch (error) {
@@ -148,6 +167,7 @@ reportForm.addEventListener("submit", async function(event) {
         console.error(error);
     }
 });
+
 
 // REPORT A LOST ITEM
 const lostForm = document.getElementById("lostForm");
@@ -254,7 +274,6 @@ categoryFilter.addEventListener("change", filterItems);
 
 
 // AI CHATBOT
-// AI CHATBOT
 const chatForm = document.getElementById("chatForm");
 const chatInput = document.getElementById("chatInput");
 const chatMessages = document.getElementById("chatMessages");
@@ -314,3 +333,4 @@ chatForm.addEventListener("submit", async function(event) {
 
 // LOAD DATABASE ITEMS WHEN PAGE OPENS
 loadItems();
+```
