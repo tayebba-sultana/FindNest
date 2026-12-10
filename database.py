@@ -1,13 +1,31 @@
 
-import sqlite3
+import os
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+
+def get_db_connection():
+    database_url = os.getenv("DATABASE_URL")
+
+    if not database_url:
+        raise RuntimeError("DATABASE_URL is not configured.")
+
+    conn = psycopg2.connect(
+        database_url,
+        sslmode="require",
+        cursor_factory=RealDictCursor
+    )
+
+    return conn
+
 
 def create_database():
-    conn = sqlite3.connect("findnest.db")
+    conn = get_db_connection()
     cursor = conn.cursor()
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS lost_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id BIGSERIAL PRIMARY KEY,
             item_name TEXT NOT NULL,
             category TEXT,
             location TEXT,
@@ -18,7 +36,7 @@ def create_database():
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS found_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id BIGSERIAL PRIMARY KEY,
             item_name TEXT NOT NULL,
             category TEXT,
             location TEXT,
@@ -30,9 +48,10 @@ def create_database():
     """)
 
     conn.commit()
+    cursor.close()
     conn.close()
 
-    print("FindNest database created successfully!")
+    print("FindNest PostgreSQL database created successfully!")
 
 
 if __name__ == "__main__":

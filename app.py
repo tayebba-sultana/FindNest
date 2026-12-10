@@ -2,19 +2,17 @@
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
-import sqlite3
 import os
 import uuid
 from openai import OpenAI
 from dotenv import load_dotenv
-from database import create_database
+from database import create_database, get_db_connection
+
 load_dotenv()
 create_database()
 
-
 app = Flask(__name__)
 CORS(app)
-
 
 # IMAGE UPLOAD SETTINGS
 UPLOAD_FOLDER = "uploads"
@@ -33,13 +31,6 @@ def allowed_file(filename):
         "." in filename and
         filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
     )
-
-
-# CONNECT TO DATABASE
-def get_db_connection():
-    conn = sqlite3.connect("findnest.db")
-    conn.row_factory = sqlite3.Row
-    return conn
 
 
 # HOME ROUTE
@@ -72,11 +63,14 @@ def add_lost_item():
     cursor.execute("""
         INSERT INTO lost_items
         (item_name, category, location, description)
-        VALUES (?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id
     """, (item_name, category, location, description))
 
+    item_id = cursor.fetchone()["id"]
+
     conn.commit()
-    item_id = cursor.lastrowid
+    cursor.close()
     conn.close()
 
     return jsonify({
@@ -89,7 +83,6 @@ def add_lost_item():
 @app.route("/api/found-items", methods=["POST"])
 def add_found_item():
 
-    # Read text details from either JSON or form data
     if request.is_json:
         data = request.get_json(silent=True) or {}
         image_file = None
@@ -109,7 +102,6 @@ def add_found_item():
 
     image_path = None
 
-    # SAVE UPLOADED IMAGE
     if image_file and image_file.filename:
 
         if not allowed_file(image_file.filename):
@@ -118,7 +110,6 @@ def add_found_item():
             }), 400
 
         original_filename = secure_filename(image_file.filename)
-
         extension = original_filename.rsplit(".", 1)[1].lower()
         unique_filename = str(uuid.uuid4()) + "." + extension
 
@@ -134,7 +125,8 @@ def add_found_item():
     cursor.execute("""
         INSERT INTO found_items
         (item_name, category, location, description, email, image_path)
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        RETURNING id
     """, (
         item_name,
         category,
@@ -144,8 +136,10 @@ def add_found_item():
         image_path
     ))
 
+    item_id = cursor.fetchone()["id"]
+
     conn.commit()
-    item_id = cursor.lastrowid
+    cursor.close()
     conn.close()
 
     return jsonify({
@@ -162,12 +156,13 @@ def get_items():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT * FROM lost_items")
+    cursor.execute("SELECT * FROM lost_items ORDER BY id")
     lost_items = cursor.fetchall()
 
-    cursor.execute("SELECT * FROM found_items")
+    cursor.execute("SELECT * FROM found_items ORDER BY id")
     found_items = cursor.fetchall()
 
+    cursor.close()
     conn.close()
 
     return jsonify({
@@ -193,6 +188,8 @@ def file_too_large(error):
     return jsonify({
         "error": "Image is too large. Maximum size is 5 MB."
     }), 413
+
+
 # API 5: AI CHATBOT
 @app.route("/api/chat", methods=["POST"])
 def chat():
