@@ -6,7 +6,6 @@ import os
 import uuid
 import cloudinary
 import cloudinary.uploader
-from openai import OpenAI
 from dotenv import load_dotenv
 from database import create_database, get_db_connection
 
@@ -205,43 +204,78 @@ def file_too_large(error):
     }), 413
 
 
-# API 5: AI CHATBOT
+# API 5: FINDNEST RULE-BASED CHATBOT
 @app.route("/api/chat", methods=["POST"])
 def chat():
 
     data = request.get_json(silent=True) or {}
-    user_message = data.get("message", "").strip()
+    user_message = data.get("message", "").strip().lower()
 
     if not user_message:
         return jsonify({"error": "Please enter a message."}), 400
 
-    api_key = os.getenv("OPENAI_API_KEY")
-
-    if not api_key:
-        return jsonify({
-            "error": "AI chatbot is not configured yet. Please add an API key."
-        }), 503
-
-    try:
-        client = OpenAI(api_key=api_key)
-
-        response = client.responses.create(
-            model="gpt-4.1-mini",
-            instructions=(
-                "You are FindNest's helpful lost-and-found assistant. "
-                "Help users understand how to report lost and found items, "
-                "search listings, and use FindNest. Be concise and friendly. "
-                "Do not claim to have searched the database."
-            ),
-            input=user_message
+    if any(word in user_message.split() for word in ["hello", "hi", "hey"]):
+        reply = (
+            "Hello! Welcome to FindNest. How can I help you today?"
         )
 
-        return jsonify({"reply": response.output_text}), 200
+    elif "lost" in user_message:
+        reply = (
+            "If you have lost an item, open the Report Lost Item section "
+            "and enter the item name, category, location and description. "
+            "Your report will be added to FindNest."
+        )
 
-    except Exception:
-        return jsonify({
-            "error": "The AI service is temporarily unavailable."
-        }), 502
+    elif "found" in user_message:
+        reply = (
+            "Found something? Open the Report Found Item section. "
+            "Enter the item details, add a photo if available, and submit "
+            "the form to help its owner find it."
+        )
+
+    elif any(word in user_message for word in [
+        "search", "browse", "listing", "listings", "items"
+    ]):
+        reply = (
+            "You can browse the Lost and Found listings on the FindNest "
+            "home page. Check the item name, description and location "
+            "to identify a possible match."
+        )
+
+    elif any(word in user_message for word in [
+        "contact", "email", "owner"
+    ]):
+        reply = (
+            "If a listing includes contact information, use it to get "
+            "in touch with the person who reported the item. "
+            "Please verify ownership before collecting an item."
+        )
+
+    elif any(word in user_message for word in [
+        "how", "help", "use", "work"
+    ]):
+        reply = (
+            "FindNest helps reunite people with lost belongings. "
+            "You can report a lost item, report a found item with a photo, "
+            "and browse existing listings."
+        )
+
+    elif any(word in user_message for word in [
+        "thank", "thanks"
+    ]):
+        reply = (
+            "You're welcome! I'm happy to help. "
+            "Let me know if you need anything else."
+        )
+
+    else:
+        reply = (
+            "I'm the FindNest assistant! I can help with reporting lost "
+            "items, reporting found items, browsing listings and contacting "
+            "users. What would you like help with?"
+        )
+
+    return jsonify({"reply": reply}), 200
 
 
 # RUN FLASK SERVER
