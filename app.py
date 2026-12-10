@@ -4,11 +4,22 @@ from flask_cors import CORS
 from werkzeug.utils import secure_filename
 import os
 import uuid
+import cloudinary
+import cloudinary.uploader
 from openai import OpenAI
 from dotenv import load_dotenv
 from database import create_database, get_db_connection
 
 load_dotenv()
+
+# CLOUDINARY CONFIGURATION
+cloudinary.config(
+    cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
+    api_key=os.getenv("CLOUDINARY_API_KEY"),
+    api_secret=os.getenv("CLOUDINARY_API_SECRET"),
+    secure=True
+)
+
 create_database()
 
 app = Flask(__name__)
@@ -79,7 +90,7 @@ def add_lost_item():
     }), 201
 
 
-# API 2: REPORT A FOUND ITEM WITH IMAGE UPLOAD
+# API 2: REPORT A FOUND ITEM WITH CLOUDINARY IMAGE UPLOAD
 @app.route("/api/found-items", methods=["POST"])
 def add_found_item():
 
@@ -109,15 +120,19 @@ def add_found_item():
                 "error": "Invalid image format. Use PNG, JPG, JPEG, GIF or WEBP."
             }), 400
 
-        original_filename = secure_filename(image_file.filename)
-        extension = original_filename.rsplit(".", 1)[1].lower()
-        unique_filename = str(uuid.uuid4()) + "." + extension
+        try:
+            upload_result = cloudinary.uploader.upload(
+                image_file,
+                folder="findnest",
+                resource_type="image"
+            )
 
-        image_file.save(
-            os.path.join(app.config["UPLOAD_FOLDER"], unique_filename)
-        )
+            image_path = upload_result["secure_url"]
 
-        image_path = unique_filename
+        except Exception:
+            return jsonify({
+                "error": "Image upload failed. Please try again."
+            }), 502
 
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -171,7 +186,7 @@ def get_items():
     }), 200
 
 
-# API 4: DISPLAY UPLOADED IMAGES
+# API 4: DISPLAY OLD LOCALLY UPLOADED IMAGES
 @app.route("/uploads/<filename>", methods=["GET"])
 def get_uploaded_image(filename):
 

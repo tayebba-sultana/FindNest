@@ -4,3 +4,4 @@ python-dotenv
 openai
 gunicorn
 psycopg2-binary
+cloudinary
