@@ -1,9 +1,8 @@
 
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
-from werkzeug.utils import secure_filename
 import os
-import uuid
+import re
 import cloudinary
 import cloudinary.uploader
 from dotenv import load_dotenv
@@ -11,7 +10,9 @@ from database import create_database, get_db_connection
 
 load_dotenv()
 
+
 # CLOUDINARY CONFIGURATION
+
 cloudinary.config(
     cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
     api_key=os.getenv("CLOUDINARY_API_KEY"),
@@ -19,12 +20,18 @@ cloudinary.config(
     secure=True
 )
 
+
+# INITIALIZE DATABASE
+
 create_database()
+
 
 app = Flask(__name__)
 CORS(app)
 
+
 # IMAGE UPLOAD SETTINGS
+
 UPLOAD_FOLDER = "uploads"
 
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
@@ -36,6 +43,7 @@ ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 
 
 # CHECK ALLOWED IMAGE FORMATS
+
 def allowed_file(filename):
     return (
         "." in filename and
@@ -43,13 +51,103 @@ def allowed_file(filename):
     )
 
 
+# AUTOMATIC MATCHING ALGORITHM
+
+def calculate_match_score(lost_item, found_item):
+
+    # Common words that should not influence matching
+    ignored_words = {
+        "a", "an", "the", "and", "or", "with",
+        "near", "found", "lost", "item", "my",
+        "in", "at", "on", "of", "for",
+        "blue", "black", "red", "green",
+        "pink", "white", "yellow", "brown",
+        "grey", "gray", "purple"
+    }
+
+    # Extract meaningful words from item names
+    lost_name = (lost_item.get("item_name") or "").lower()
+    found_name = (found_item.get("item_name") or "").lower()
+
+    lost_words = set(re.findall(r"\w+", lost_name)) - ignored_words
+    found_words = set(re.findall(r"\w+", found_name)) - ignored_words
+
+    # Find common item-name words
+    common_name_words = lost_words.intersection(found_words)
+
+    # Reject items with no meaningful name similarity
+    if not common_name_words:
+        return 0
+
+    # Calculate item-name similarity
+    name_similarity = (
+        len(common_name_words) /
+        max(len(lost_words), len(found_words))
+    )
+
+    # Reject weak name similarities
+    if name_similarity < 0.4:
+        return 0
+
+    score = int(name_similarity * 70)
+
+    # Compare categories
+    lost_category = (lost_item.get("category") or "").lower().strip()
+    found_category = (found_item.get("category") or "").lower().strip()
+
+    if lost_category and lost_category == found_category:
+        score += 10
+
+    # Compare locations
+    lost_location = (lost_item.get("location") or "").lower().strip()
+    found_location = (found_item.get("location") or "").lower().strip()
+
+    if lost_location and found_location:
+
+        if lost_location == found_location:
+            score += 10
+
+        elif (
+            lost_location in found_location or
+            found_location in lost_location
+        ):
+            score += 5
+
+    # Compare descriptions
+    lost_description = (
+        lost_item.get("description") or ""
+    ).lower()
+
+    found_description = (
+        found_item.get("description") or ""
+    ).lower()
+
+    lost_description_words = (
+        set(re.findall(r"\w+", lost_description)) - ignored_words
+    )
+
+    found_description_words = (
+        set(re.findall(r"\w+", found_description)) - ignored_words
+    )
+
+    common_description_words = (
+        lost_description_words.intersection(found_description_words)
+    )
+
+    score += min(10, len(common_description_words) * 2)
+
+    return min(score, 100)
+
+
 # HOME ROUTE
+
 @app.route("/")
 def home():
     return "Welcome to FindNest Backend!"
 
 
 # API 1: REPORT A LOST ITEM
+
 @app.route("/api/lost-items", methods=["POST"])
 def add_lost_item():
 
@@ -90,12 +188,14 @@ def add_lost_item():
 
 
 # API 2: REPORT A FOUND ITEM WITH CLOUDINARY IMAGE UPLOAD
+
 @app.route("/api/found-items", methods=["POST"])
 def add_found_item():
 
     if request.is_json:
         data = request.get_json(silent=True) or {}
         image_file = None
+
     else:
         data = request.form
         image_file = request.files.get("itemPhoto")
@@ -164,6 +264,7 @@ def add_found_item():
 
 
 # API 3: GET ALL LOST AND FOUND ITEMS
+
 @app.route("/api/items", methods=["GET"])
 def get_items():
 
@@ -185,7 +286,66 @@ def get_items():
     }), 200
 
 
-# API 4: DISPLAY OLD LOCALLY UPLOADED IMAGES
+# API 4: AUTOMATICALLY FIND POSSIBLE MATCHES
+
+@app.route("/api/matches/<int:lost_item_id>", methods=["GET"])
+def find_matches(lost_item_id):
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT * FROM lost_items WHERE id = %s",
+        (lost_item_id,)
+    )
+
+    lost_item = cursor.fetchone()
+
+    if not lost_item:
+        cursor.close()
+        conn.close()
+
+        return jsonify({
+            "error": "Lost item not found."
+        }), 404
+
+    cursor.execute("SELECT * FROM found_items")
+    found_items = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    matches = []
+
+    for found_item in found_items:
+
+        score = calculate_match_score(
+            lost_item,
+            found_item
+        )
+
+        # Only include reasonably similar items
+        if score >= 40:
+
+            match = dict(found_item)
+            match["match_score"] = score
+
+            matches.append(match)
+
+    # Display highest-scoring matches first
+    matches.sort(
+        key=lambda item: item["match_score"],
+        reverse=True
+    )
+
+    return jsonify({
+        "lost_item": dict(lost_item),
+        "matches": matches
+    }), 200
+
+
+# API 5: DISPLAY OLD LOCALLY UPLOADED IMAGES
+
 @app.route("/uploads/<filename>", methods=["GET"])
 def get_uploaded_image(filename):
 
@@ -196,6 +356,7 @@ def get_uploaded_image(filename):
 
 
 # HANDLE FILES THAT EXCEED THE UPLOAD LIMIT
+
 @app.errorhandler(413)
 def file_too_large(error):
 
@@ -204,7 +365,8 @@ def file_too_large(error):
     }), 413
 
 
-# API 5: FINDNEST RULE-BASED CHATBOT
+# API 6: FINDNEST RULE-BASED CHATBOT
+
 @app.route("/api/chat", methods=["POST"])
 def chat():
 
@@ -212,14 +374,18 @@ def chat():
     user_message = data.get("message", "").strip().lower()
 
     if not user_message:
-        return jsonify({"error": "Please enter a message."}), 400
+        return jsonify({
+            "error": "Please enter a message."
+        }), 400
 
     if any(word in user_message.split() for word in ["hello", "hi", "hey"]):
+
         reply = (
             "Hello! Welcome to FindNest. How can I help you today?"
         )
 
     elif "lost" in user_message:
+
         reply = (
             "If you have lost an item, open the Report Lost Item section "
             "and enter the item name, category, location and description. "
@@ -227,6 +393,7 @@ def chat():
         )
 
     elif "found" in user_message:
+
         reply = (
             "Found something? Open the Report Found Item section. "
             "Enter the item details, add a photo if available, and submit "
@@ -236,6 +403,7 @@ def chat():
     elif any(word in user_message for word in [
         "search", "browse", "listing", "listings", "items"
     ]):
+
         reply = (
             "You can browse the Lost and Found listings on the FindNest "
             "home page. Check the item name, description and location "
@@ -245,6 +413,7 @@ def chat():
     elif any(word in user_message for word in [
         "contact", "email", "owner"
     ]):
+
         reply = (
             "If a listing includes contact information, use it to get "
             "in touch with the person who reported the item. "
@@ -254,6 +423,7 @@ def chat():
     elif any(word in user_message for word in [
         "how", "help", "use", "work"
     ]):
+
         reply = (
             "FindNest helps reunite people with lost belongings. "
             "You can report a lost item, report a found item with a photo, "
@@ -263,12 +433,14 @@ def chat():
     elif any(word in user_message for word in [
         "thank", "thanks"
     ]):
+
         reply = (
             "You're welcome! I'm happy to help. "
             "Let me know if you need anything else."
         )
 
     else:
+
         reply = (
             "I'm the FindNest assistant! I can help with reporting lost "
             "items, reporting found items, browsing listings and contacting "
@@ -279,5 +451,6 @@ def chat():
 
 
 # RUN FLASK SERVER
+
 if __name__ == "__main__":
     app.run(debug=False)

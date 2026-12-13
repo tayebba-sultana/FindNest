@@ -1,336 +1,387 @@
-```javascript
-const API_BASE_URL = "https://findnest-backend-8gge.onrender.com";
 
+const API_BASE_URL = "https://findnest-backend-8gge.onrender.com";
 const itemContainer = document.getElementById("itemContainer");
 
+// IMAGE URL
+function getImageUrl(imagePath) {
+    if (!imagePath) return null;
 
-// CREATE ITEM CARDS
-function createItemCard(item, status, imageUrl = null) {
-
-    const itemCard = document.createElement("div");
-    itemCard.className = "item-card";
-
-    const nameHeading = document.createElement("h3");
-    nameHeading.textContent = item.item_name;
-    itemCard.appendChild(nameHeading);
-
-    const categoryText = document.createElement("p");
-    categoryText.textContent = "Category: " + item.category;
-    itemCard.appendChild(categoryText);
-
-    const locationText = document.createElement("p");
-    locationText.textContent = "Location: " + item.location;
-    itemCard.appendChild(locationText);
-
-    const descriptionText = document.createElement("p");
-    descriptionText.textContent = item.description;
-    itemCard.appendChild(descriptionText);
-
-    const statusText = document.createElement("span");
-    statusText.className = "item-status";
-    statusText.textContent = status;
-    itemCard.appendChild(statusText);
-
-    if (status === "Found" && item.email) {
-        const contactButton = document.createElement("a");
-        contactButton.textContent = "Contact Finder";
-        contactButton.href = "mailto:" + item.email;
-        contactButton.className = "contact-button";
-        itemCard.appendChild(contactButton);
+    if (imagePath.startsWith("http://") ||
+        imagePath.startsWith("https://")) {
+        return imagePath;
     }
 
-    // DISPLAY ITEM IMAGE
-    if (imageUrl) {
-        const image = document.createElement("img");
-        image.src = imageUrl;
-        image.alt = item.item_name;
-        image.style.width = "100%";
-        image.style.borderRadius = "8px";
-        image.style.objectFit = "cover";
-        image.style.maxHeight = "250px";
-
-        image.onerror = function() {
-            console.error("Unable to load image:", imageUrl);
-            image.remove();
-        };
-
-        itemCard.appendChild(image);
-    }
-
-    itemCard.dataset.itemName = item.item_name.toLowerCase();
-    itemCard.dataset.category = item.category;
-
-    return itemCard;
+    return `${API_BASE_URL}/uploads/${imagePath}`;
 }
 
+// CREATE ITEM CARD
+function createItemCard(item, status) {
+    const card = document.createElement("div");
+    card.className = "item-card";
+    card.dataset.category = (item.category || "").toLowerCase();
 
-// LOAD ITEMS FROM DATABASE
+    const heading = document.createElement("h3");
+    heading.textContent = item.item_name || "Unnamed Item";
+
+    const statusText = document.createElement("p");
+    statusText.textContent = status;
+
+    const category = document.createElement("p");
+    category.textContent = `Category: ${item.category || "Not specified"}`;
+
+    const location = document.createElement("p");
+    location.textContent = `Location: ${item.location || "Not specified"}`;
+
+    const description = document.createElement("p");
+    description.textContent = item.description || "No description available.";
+
+    card.append(heading, statusText, category, location, description);
+
+    if (item.image_path) {
+        const image = document.createElement("img");
+        image.src = getImageUrl(item.image_path);
+        image.alt = item.item_name || "Item image";
+        image.className = "item-image";
+
+        image.onerror = () => image.remove();
+
+        card.appendChild(image);
+    }
+
+    if (status === "Found" && item.email) {
+        const contact = document.createElement("a");
+        contact.textContent = "Contact Finder";
+        contact.className = "contact-button";
+        contact.href =
+            `mailto:${encodeURIComponent(item.email)}?subject=${encodeURIComponent("FindNest: " + item.item_name)}`;
+
+        card.appendChild(contact);
+    }
+
+    return card;
+}
+
+// LOAD ITEMS
 async function loadItems() {
+    if (!itemContainer) return;
 
     try {
-        const response = await fetch(API_BASE_URL + "/api/items");
+        const response = await fetch(`${API_BASE_URL}/api/items`);
 
         if (!response.ok) {
-            throw new Error("Unable to load items.");
+            throw new Error("Could not load items.");
         }
 
         const data = await response.json();
 
         itemContainer.innerHTML = "";
 
-        // LOAD LOST ITEMS
-        data.lost_items.forEach(function(item) {
-            const card = createItemCard(item, "Lost");
-            itemContainer.appendChild(card);
+        (data.lost_items || []).forEach(item => {
+            itemContainer.appendChild(createItemCard(item, "Lost"));
         });
 
-        // LOAD FOUND ITEMS
-        data.found_items.forEach(function(item) {
-
-            let imageUrl = null;
-
-            if (item.image_path) {
-
-                // Cloudinary images already have complete URLs
-                if (item.image_path.startsWith("http")) {
-                    imageUrl = item.image_path;
-                }
-
-                // Older images stored locally
-                else {
-                    imageUrl = API_BASE_URL + "/uploads/" + item.image_path;
-                }
-            }
-
-            const card = createItemCard(item, "Found", imageUrl);
-            itemContainer.appendChild(card);
+        (data.found_items || []).forEach(item => {
+            itemContainer.appendChild(createItemCard(item, "Found"));
         });
 
         filterItems();
 
     } catch (error) {
-        console.error("Error loading items:", error);
+        console.error("Loading items error:", error);
+        itemContainer.innerHTML =
+            "<p>Unable to load items. Please check your backend connection.</p>";
     }
 }
 
+// AUTOMATIC MATCHING
+async function displayMatches(lostItemId) {
+    const matchSection = document.getElementById("matchSection");
+    const matchContainer = document.getElementById("matchContainer");
 
-// REPORT A FOUND ITEM
-const reportForm = document.getElementById("reportForm");
+    if (!matchSection || !matchContainer) return;
 
-reportForm.addEventListener("submit", async function(event) {
-
-    event.preventDefault();
-
-    const itemName = document.getElementById("itemName").value;
-    const category = document.getElementById("category").value;
-    const location = document.getElementById("location").value;
-    const description = document.getElementById("description").value;
-    const contact = document.getElementById("contact").value;
-
-    const photoFile = document.getElementById("itemPhoto").files[0];
-
-    // PREPARE FORM DATA
-    const formData = new FormData();
-
-    formData.append("item_name", itemName);
-    formData.append("category", category);
-    formData.append("location", location);
-    formData.append("description", description);
-    formData.append("email", contact);
-
-    if (photoFile) {
-        formData.append("itemPhoto", photoFile);
-    }
+    matchSection.style.display = "block";
+    matchContainer.innerHTML = "<p>Searching for possible matches...</p>";
 
     try {
-
-        const response = await fetch(API_BASE_URL + "/api/found-items", {
-            method: "POST",
-            body: formData
-        });
-
-        const result = await response.json();
+        const response = await fetch(
+            `${API_BASE_URL}/api/matches/${lostItemId}`
+        );
 
         if (!response.ok) {
-            throw new Error(result.error || "Could not report found item.");
+            throw new Error("Could not retrieve matches.");
         }
 
-        alert("Your item has been reported successfully!");
+        const data = await response.json();
 
-        reportForm.reset();
+        matchContainer.innerHTML = "";
 
-        // RELOAD ITEMS FROM DATABASE
-        loadItems();
+        if (!data.matches || data.matches.length === 0) {
+            matchContainer.innerHTML =
+                "<p>No possible matches found yet. Your lost item has still been listed on FindNest.</p>";
+            return;
+        }
+
+        data.matches.forEach(match => {
+            const card = document.createElement("div");
+            card.className = "match-card";
+
+            const heading = document.createElement("h3");
+            heading.textContent = match.item_name;
+
+            const score = document.createElement("p");
+            score.className = "match-score";
+            score.textContent = `Match score: ${match.match_score}/100`;
+
+            const category = document.createElement("p");
+            category.textContent = `Category: ${match.category || "Not specified"}`;
+
+            const location = document.createElement("p");
+            location.textContent = `Location: ${match.location || "Not specified"}`;
+
+            const description = document.createElement("p");
+            description.textContent = match.description || "No description available.";
+
+            card.append(heading, score, category, location, description);
+
+            if (match.image_path) {
+                const image = document.createElement("img");
+                image.src = getImageUrl(match.image_path);
+                image.alt = match.item_name;
+                image.className = "item-image";
+
+                image.onerror = () => image.remove();
+
+                card.appendChild(image);
+            }
+
+            if (match.email) {
+                const contact = document.createElement("a");
+                contact.textContent = "Contact Finder";
+                contact.className = "contact-button";
+                contact.href =
+                    `mailto:${encodeURIComponent(match.email)}?subject=${encodeURIComponent("FindNest: " + match.item_name)}`;
+
+                card.appendChild(contact);
+            }
+
+            matchContainer.appendChild(card);
+        });
 
     } catch (error) {
-        alert("Error connecting to FindNest backend: " + error.message);
-        console.error(error);
+        console.error("Matching error:", error);
+        matchContainer.innerHTML =
+            "<p>Unable to check possible matches right now.</p>";
     }
-});
+}
 
-
-// REPORT A LOST ITEM
+// REPORT LOST ITEM
 const lostForm = document.getElementById("lostForm");
 
-lostForm.addEventListener("submit", async function(event) {
+if (lostForm) {
+    lostForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
 
-    event.preventDefault();
+        const lostItem = {
+            item_name: document.getElementById("lostItemName").value.trim(),
+            category: document.getElementById("lostCategory").value,
+            location: document.getElementById("lostLocation").value.trim(),
+            description: document.getElementById("lostDescription").value.trim()
+        };
 
-    const lostItem = {
-        item_name: document.getElementById("lostItemName").value,
-        category: document.getElementById("lostCategory").value,
-        location: document.getElementById("lostLocation").value,
-        description: document.getElementById("lostDescription").value
-    };
-
-    try {
-
-        const response = await fetch(API_BASE_URL + "/api/lost-items", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(lostItem)
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || "Could not report lost item.");
+        if (!lostItem.item_name) {
+            alert("Please enter an item name.");
+            return;
         }
 
-        const itemCard = createItemCard(lostItem, "Lost");
-        itemContainer.appendChild(itemCard);
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/lost-items`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(lostItem)
+            });
 
-        alert("Your lost item report has been submitted!");
+            const result = await response.json();
 
-        lostForm.reset();
-        filterItems();
+            if (!response.ok) {
+                throw new Error(result.error || "Unable to submit lost item.");
+            }
 
-    } catch (error) {
-        alert("Error connecting to FindNest backend: " + error.message);
-        console.error(error);
-    }
-});
+            alert("Lost item reported successfully!");
 
+            lostForm.reset();
+
+            await loadItems();
+
+            if (result.id) {
+                await displayMatches(result.id);
+            }
+
+        } catch (error) {
+            console.error("Lost item submission error:", error);
+            alert(error.message || "Could not submit your lost item.");
+        }
+    });
+}
+
+// REPORT FOUND ITEM
+const foundForm = document.getElementById("reportForm");
+
+if (foundForm) {
+    foundForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const formData = new FormData();
+
+        formData.append(
+            "item_name",
+            document.getElementById("itemName").value.trim()
+        );
+
+        formData.append(
+            "category",
+            document.getElementById("category").value
+        );
+
+        formData.append(
+            "location",
+            document.getElementById("location").value.trim()
+        );
+
+        formData.append(
+            "description",
+            document.getElementById("description").value.trim()
+        );
+
+        formData.append(
+            "email",
+            document.getElementById("contact").value.trim()
+        );
+
+        const imageFile = document.getElementById("itemPhoto").files[0];
+
+        if (imageFile) {
+            formData.append("itemPhoto", imageFile);
+        }
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/found-items`, {
+                method: "POST",
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Unable to submit found item.");
+            }
+
+            alert("Found item reported successfully!");
+
+            foundForm.reset();
+
+            await loadItems();
+
+        } catch (error) {
+            console.error("Found item submission error:", error);
+            alert(error.message || "Could not submit your found item.");
+        }
+    });
+}
 
 // SEARCH AND CATEGORY FILTER
 const searchInput = document.getElementById("searchInput");
 const categoryFilter = document.getElementById("categoryFilter");
 
 function filterItems() {
+    if (!itemContainer) return;
 
-    const searchText = searchInput.value.toLowerCase();
-    const selectedCategory = categoryFilter.value;
+    const searchTerm = searchInput
+        ? searchInput.value.toLowerCase().trim()
+        : "";
 
-    const itemCards = itemContainer.getElementsByClassName("item-card");
+    const selectedCategory = categoryFilter
+        ? categoryFilter.value.toLowerCase()
+        : "all";
 
-    let visibleItems = 0;
-
-    for (let card of itemCards) {
-
-        const itemName = card.dataset.itemName;
+    document.querySelectorAll(".item-card").forEach(card => {
+        const text = card.textContent.toLowerCase();
         const category = card.dataset.category;
 
-        const matchesName = itemName.includes(searchText);
+        const matchesSearch = text.includes(searchTerm);
 
         const matchesCategory =
             selectedCategory === "all" ||
             category === selectedCategory;
 
-        if (matchesName && matchesCategory) {
-            card.style.display = "block";
-            visibleItems++;
-        } else {
-            card.style.display = "none";
-        }
-    }
-
-    let noResultsMessage = document.getElementById("noResultsMessage");
-
-    if (visibleItems === 0) {
-
-        if (!noResultsMessage) {
-            noResultsMessage = document.createElement("p");
-            noResultsMessage.id = "noResultsMessage";
-            noResultsMessage.textContent =
-                "No items found. Try another search.";
-
-            itemContainer.appendChild(noResultsMessage);
-        }
-
-    } else {
-
-        if (noResultsMessage) {
-            noResultsMessage.remove();
-        }
-    }
-
-    console.log("Visible items:", visibleItems);
+        card.style.display =
+            matchesSearch && matchesCategory ? "" : "none";
+    });
 }
 
-searchInput.addEventListener("input", filterItems);
-categoryFilter.addEventListener("change", filterItems);
+if (searchInput) {
+    searchInput.addEventListener("input", filterItems);
+}
 
+if (categoryFilter) {
+    categoryFilter.addEventListener("change", filterItems);
+}
 
-// AI CHATBOT
+// CHATBOT
 const chatForm = document.getElementById("chatForm");
 const chatInput = document.getElementById("chatInput");
 const chatMessages = document.getElementById("chatMessages");
 
-chatForm.addEventListener("submit", async function(event) {
+if (chatForm && chatInput && chatMessages) {
+    chatForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
 
-    event.preventDefault();
+        const message = chatInput.value.trim();
 
-    const userMessage = chatInput.value.trim();
+        if (!message) return;
 
-    if (userMessage === "") return;
+        const userMessage = document.createElement("p");
+        userMessage.textContent = `You: ${message}`;
+        chatMessages.appendChild(userMessage);
 
-    const userBubble = document.createElement("div");
-    userBubble.className = "user-message";
-    userBubble.textContent = userMessage;
-    chatMessages.appendChild(userBubble);
+        chatInput.value = "";
 
-    chatInput.value = "";
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/chat`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ message })
+            });
 
-    const botBubble = document.createElement("div");
-    botBubble.className = "bot-message";
-    botBubble.textContent = "Thinking...";
-    chatMessages.appendChild(botBubble);
+            const data = await response.json();
 
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+            if (!response.ok) {
+                throw new Error(data.error || "Chat request failed.");
+            }
 
-    try {
+            const botMessage = document.createElement("p");
+            botMessage.textContent =
+                `FindNest Assistant: ${data.reply || "How else can I help?"}`;
 
-        const response = await fetch(API_BASE_URL + "/api/chat", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                message: userMessage
-            })
-        });
+            chatMessages.appendChild(botMessage);
 
-        const result = await response.json();
+        } catch (error) {
+            console.error("Chat error:", error);
 
-        if (!response.ok) {
-            throw new Error(result.error || "Something went wrong.");
+            const botMessage = document.createElement("p");
+            botMessage.textContent =
+                "FindNest Assistant: Sorry, something went wrong.";
+
+            chatMessages.appendChild(botMessage);
         }
 
-        botBubble.textContent = result.reply;
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    });
+}
 
-    } catch (error) {
-
-        botBubble.textContent = error.message;
-        console.error("Chatbot error:", error);
-
-    }
-
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-});
-
-
-// LOAD DATABASE ITEMS WHEN PAGE OPENS
+// INITIAL LOAD
 loadItems();
-```
