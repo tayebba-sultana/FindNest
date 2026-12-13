@@ -10,7 +10,6 @@ from database import create_database, get_db_connection
 
 load_dotenv()
 
-
 # CLOUDINARY CONFIGURATION
 
 cloudinary.config(
@@ -20,15 +19,12 @@ cloudinary.config(
     secure=True
 )
 
-
 # INITIALIZE DATABASE
 
 create_database()
 
-
 app = Flask(__name__)
 CORS(app)
-
 
 # IMAGE UPLOAD SETTINGS
 
@@ -41,8 +37,8 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 
+VALID_STATUSES = {"Active", "Matched", "Returned"}
 
-# CHECK ALLOWED IMAGE FORMATS
 
 def allowed_file(filename):
     return (
@@ -55,7 +51,6 @@ def allowed_file(filename):
 
 def calculate_match_score(lost_item, found_item):
 
-    # Common words that should not influence matching
     ignored_words = {
         "a", "an", "the", "and", "or", "with",
         "near", "found", "lost", "item", "my",
@@ -65,40 +60,33 @@ def calculate_match_score(lost_item, found_item):
         "grey", "gray", "purple"
     }
 
-    # Extract meaningful words from item names
     lost_name = (lost_item.get("item_name") or "").lower()
     found_name = (found_item.get("item_name") or "").lower()
 
     lost_words = set(re.findall(r"\w+", lost_name)) - ignored_words
     found_words = set(re.findall(r"\w+", found_name)) - ignored_words
 
-    # Find common item-name words
     common_name_words = lost_words.intersection(found_words)
 
-    # Reject items with no meaningful name similarity
     if not common_name_words:
         return 0
 
-    # Calculate item-name similarity
     name_similarity = (
         len(common_name_words) /
         max(len(lost_words), len(found_words))
     )
 
-    # Reject weak name similarities
     if name_similarity < 0.4:
         return 0
 
     score = int(name_similarity * 70)
 
-    # Compare categories
     lost_category = (lost_item.get("category") or "").lower().strip()
     found_category = (found_item.get("category") or "").lower().strip()
 
     if lost_category and lost_category == found_category:
         score += 10
 
-    # Compare locations
     lost_location = (lost_item.get("location") or "").lower().strip()
     found_location = (found_item.get("location") or "").lower().strip()
 
@@ -113,7 +101,6 @@ def calculate_match_score(lost_item, found_item):
         ):
             score += 5
 
-    # Compare descriptions
     lost_description = (
         lost_item.get("description") or ""
     ).lower()
@@ -161,19 +148,21 @@ def add_lost_item():
     if not item_name:
         return jsonify({"error": "Item name is required"}), 400
 
-    category = data.get("category")
-    location = data.get("location")
-    description = data.get("description")
-
     conn = get_db_connection()
     cursor = conn.cursor()
 
     cursor.execute("""
         INSERT INTO lost_items
-        (item_name, category, location, description)
-        VALUES (%s, %s, %s, %s)
+        (item_name, category, location, description, status)
+        VALUES (%s, %s, %s, %s, %s)
         RETURNING id
-    """, (item_name, category, location, description))
+    """, (
+        item_name,
+        data.get("category"),
+        data.get("location"),
+        data.get("description"),
+        "Active"
+    ))
 
     item_id = cursor.fetchone()["id"]
 
@@ -183,11 +172,12 @@ def add_lost_item():
 
     return jsonify({
         "message": "Lost item reported successfully!",
-        "id": item_id
+        "id": item_id,
+        "status": "Active"
     }), 201
 
 
-# API 2: REPORT A FOUND ITEM WITH CLOUDINARY IMAGE UPLOAD
+# API 2: REPORT A FOUND ITEM
 
 @app.route("/api/found-items", methods=["POST"])
 def add_found_item():
@@ -195,7 +185,6 @@ def add_found_item():
     if request.is_json:
         data = request.get_json(silent=True) or {}
         image_file = None
-
     else:
         data = request.form
         image_file = request.files.get("itemPhoto")
@@ -238,8 +227,8 @@ def add_found_item():
 
     cursor.execute("""
         INSERT INTO found_items
-        (item_name, category, location, description, email, image_path)
-        VALUES (%s, %s, %s, %s, %s, %s)
+        (item_name, category, location, description, email, image_path, status)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
         RETURNING id
     """, (
         item_name,
@@ -247,7 +236,8 @@ def add_found_item():
         location,
         description,
         email,
-        image_path
+        image_path,
+        "Active"
     ))
 
     item_id = cursor.fetchone()["id"]
@@ -259,11 +249,12 @@ def add_found_item():
     return jsonify({
         "message": "Found item reported successfully!",
         "id": item_id,
-        "image_path": image_path
+        "image_path": image_path,
+        "status": "Active"
     }), 201
 
 
-# API 3: GET ALL LOST AND FOUND ITEMS
+# API 3: GET ALL ITEMS
 
 @app.route("/api/items", methods=["GET"])
 def get_items():
@@ -271,10 +262,10 @@ def get_items():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT * FROM lost_items ORDER BY id")
+    cursor.execute("SELECT * FROM lost_items ORDER BY id DESC")
     lost_items = cursor.fetchall()
 
-    cursor.execute("SELECT * FROM found_items ORDER BY id")
+    cursor.execute("SELECT * FROM found_items ORDER BY id DESC")
     found_items = cursor.fetchall()
 
     cursor.close()
@@ -286,7 +277,59 @@ def get_items():
     }), 200
 
 
-# API 4: AUTOMATICALLY FIND POSSIBLE MATCHES
+# API 4: UPDATE ITEM STATUS
+
+@app.route("/api/items/<item_type>/<int:item_id>/status", methods=["PATCH"])
+def update_item_status(item_type, item_id):
+
+    tables = {
+        "lost": "lost_items",
+        "found": "found_items"
+    }
+
+    if item_type not in tables:
+        return jsonify({"error": "Invalid item type."}), 400
+
+    data = request.get_json(silent=True) or {}
+    new_status = data.get("status")
+
+    if new_status not in VALID_STATUSES:
+        return jsonify({
+            "error": "Status must be Active, Matched or Returned."
+        }), 400
+
+    table = tables[item_type]
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        f"""
+        UPDATE {table}
+        SET status = %s
+        WHERE id = %s
+        RETURNING id, status
+        """,
+        (new_status, item_id)
+    )
+
+    updated_item = cursor.fetchone()
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    if not updated_item:
+        return jsonify({"error": "Item not found."}), 404
+
+    return jsonify({
+        "message": "Item status updated successfully!",
+        "id": updated_item["id"],
+        "status": updated_item["status"]
+    }), 200
+
+
+# API 5: AUTOMATIC MATCHING
 
 @app.route("/api/matches/<int:lost_item_id>", methods=["GET"])
 def find_matches(lost_item_id):
@@ -305,11 +348,22 @@ def find_matches(lost_item_id):
         cursor.close()
         conn.close()
 
-        return jsonify({
-            "error": "Lost item not found."
-        }), 404
+        return jsonify({"error": "Lost item not found."}), 404
 
-    cursor.execute("SELECT * FROM found_items")
+    if lost_item["status"] != "Active":
+        cursor.close()
+        conn.close()
+
+        return jsonify({
+            "lost_item": dict(lost_item),
+            "matches": []
+        }), 200
+
+    cursor.execute("""
+        SELECT * FROM found_items
+        WHERE status = 'Active'
+    """)
+
     found_items = cursor.fetchall()
 
     cursor.close()
@@ -319,20 +373,13 @@ def find_matches(lost_item_id):
 
     for found_item in found_items:
 
-        score = calculate_match_score(
-            lost_item,
-            found_item
-        )
+        score = calculate_match_score(lost_item, found_item)
 
-        # Only include reasonably similar items
         if score >= 40:
-
             match = dict(found_item)
             match["match_score"] = score
-
             matches.append(match)
 
-    # Display highest-scoring matches first
     matches.sort(
         key=lambda item: item["match_score"],
         reverse=True
@@ -344,7 +391,7 @@ def find_matches(lost_item_id):
     }), 200
 
 
-# API 5: DISPLAY OLD LOCALLY UPLOADED IMAGES
+# API 6: OLD LOCAL IMAGES
 
 @app.route("/uploads/<filename>", methods=["GET"])
 def get_uploaded_image(filename):
@@ -355,7 +402,7 @@ def get_uploaded_image(filename):
     )
 
 
-# HANDLE FILES THAT EXCEED THE UPLOAD LIMIT
+# FILE SIZE ERROR
 
 @app.errorhandler(413)
 def file_too_large(error):
@@ -365,7 +412,7 @@ def file_too_large(error):
     }), 413
 
 
-# API 6: FINDNEST RULE-BASED CHATBOT
+# API 7: RULE-BASED CHATBOT
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
@@ -421,18 +468,27 @@ def chat():
         )
 
     elif any(word in user_message for word in [
+        "status", "returned", "matched"
+    ]):
+
+        reply = (
+            "Each listing displays its current status. "
+            "Active means it is still open, Matched means a possible "
+            "match has been confirmed, and Returned means the item "
+            "has been reunited with its owner."
+        )
+
+    elif any(word in user_message for word in [
         "how", "help", "use", "work"
     ]):
 
         reply = (
             "FindNest helps reunite people with lost belongings. "
             "You can report a lost item, report a found item with a photo, "
-            "and browse existing listings."
+            "browse listings and track item statuses."
         )
 
-    elif any(word in user_message for word in [
-        "thank", "thanks"
-    ]):
+    elif any(word in user_message for word in ["thank", "thanks"]):
 
         reply = (
             "You're welcome! I'm happy to help. "
@@ -443,8 +499,8 @@ def chat():
 
         reply = (
             "I'm the FindNest assistant! I can help with reporting lost "
-            "items, reporting found items, browsing listings and contacting "
-            "users. What would you like help with?"
+            "items, reporting found items, browsing listings, tracking "
+            "statuses and contacting users."
         )
 
     return jsonify({"reply": reply}), 200

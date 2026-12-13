@@ -30,7 +30,8 @@ def create_database():
             category TEXT,
             location TEXT,
             description TEXT,
-            date_reported TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            date_reported TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            status TEXT NOT NULL DEFAULT 'Active'
         )
     """)
 
@@ -43,15 +44,29 @@ def create_database():
             description TEXT,
             email TEXT,
             image_path TEXT,
-            date_reported TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            date_reported TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            status TEXT NOT NULL DEFAULT 'Active'
         )
+    """)
+
+    # Safely add status to existing databases.
+    # Existing listings will automatically become Active.
+
+    cursor.execute("""
+        ALTER TABLE lost_items
+        ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'Active'
+    """)
+
+    cursor.execute("""
+        ALTER TABLE found_items
+        ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'Active'
     """)
 
     conn.commit()
     cursor.close()
     conn.close()
 
-    print("FindNest PostgreSQL database created successfully!")
+    print("FindNest database and status tracking initialized successfully!")
 
 
 if __name__ == "__main__":
